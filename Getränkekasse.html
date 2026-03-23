@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Getränkesystem</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 p-6">
+
+<div class="max-w-3xl mx-auto bg-white shadow-xl rounded-2xl p-6">
+    <h1 class="text-2xl font-bold mb-4 text-center">🍹 Getränkeliste</h1>
+
+    <div class="mb-4">
+        <label class="font-semibold">Person auswählen:</label>
+        <select id="person" class="w-full mt-1 p-2 border rounded-lg"></select>
+    </div>
+
+    <div id="list" class="space-y-3"></div>
+
+    <div class="mt-6 border-t pt-4">
+        <h2 class="text-lg font-semibold">Gesamt Getränke:</h2>
+        <p id="total" class="text-xl font-bold">0</p>
+        <h2 class="text-lg font-semibold mt-2">Gesamt €:</h2>
+        <p id="totalPrice" class="text-2xl font-bold">0.00 €</p>
+    </div>
+
+    <div class="mt-6 border-t pt-4">
+        <label class="font-semibold">Monat auswählen:</label>
+        <select id="monthSelect" class="w-full mt-1 p-2 border rounded-lg"></select>
+
+        <h2 class="text-lg font-semibold mt-4">📊 Monatsübersicht:</h2>
+        <div id="monthlyOverview" class="text-sm mt-2 space-y-1"></div>
+    </div>
+</div>
+
+<script>
+const pricePerDrink = 1.5;
+
+const persons = [
+"Andre","Basti","Björn","Christoph","Coyo","Felix","Finn","Florian P.","Florian V.","Fynn","Itti","Jens","Jonah","Jonas","Lauraine","Marcel","Matze","Nick","Nikki","Patrick","Paul"
+];
+
+const drinks = ["Bier","Cola","Wasser","Fanta"];
+
+let monthlyData = JSON.parse(localStorage.getItem('drinkData') || '{}');
+let currentMonth = getCurrentMonth();
+let currentPerson = persons[0];
+
+const list = document.getElementById("list");
+const personSelect = document.getElementById("person");
+const monthSelect = document.getElementById("monthSelect");
+
+function getCurrentMonth() {
+    const d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,'0');
+}
+
+function ensureData() {
+    if (!monthlyData[currentMonth]) monthlyData[currentMonth] = {};
+
+    persons.forEach(p => {
+        if (!monthlyData[currentMonth][p]) monthlyData[currentMonth][p] = {};
+        drinks.forEach(d => {
+            if (!monthlyData[currentMonth][p][d]) monthlyData[currentMonth][p][d] = 0;
+        });
+    });
+}
+
+function init() {
+    // Personen Dropdown
+    personSelect.innerHTML = "";
+    persons.forEach(p => {
+        const option = document.createElement("option");
+        option.value = p;
+        option.textContent = p;
+        personSelect.appendChild(option);
+    });
+
+    // Monat Dropdown
+    updateMonthDropdown();
+
+    ensureData();
+
+    personSelect.value = currentPerson;
+    monthSelect.value = currentMonth;
+
+    render();
+}
+
+personSelect.onchange = () => {
+    currentPerson = personSelect.value;
+    render();
+};
+
+monthSelect.onchange = () => {
+    currentMonth = monthSelect.value;
+    ensureData();
+    render();
+};
+
+function render() {
+    const data = monthlyData[currentMonth];
+
+    list.innerHTML = "";
+
+    drinks.forEach(drink => {
+        const row = document.createElement("div");
+        row.className = "flex justify-between items-center bg-gray-50 p-3 rounded-xl";
+
+        row.innerHTML = `
+            <span class="font-medium">${drink} (1,50 €)</span>
+            <div class="flex items-center gap-2">
+                <button onclick="change('${drink}', -1)" class="bg-red-500 text-white px-3 py-1 rounded-lg">-</button>
+                <span class="w-8 text-center font-bold">${data[currentPerson][drink]}</span>
+                <button onclick="change('${drink}', 1)" class="bg-green-500 text-white px-3 py-1 rounded-lg">+</button>
+            </div>
+        `;
+
+        list.appendChild(row);
+    });
+
+    updateTotal();
+    updateMonthlyOverview();
+}
+
+function change(drink, amount) {
+    const data = monthlyData[currentMonth];
+
+    data[currentPerson][drink] += amount;
+    if (data[currentPerson][drink] < 0) data[currentPerson][drink] = 0;
+
+    localStorage.setItem('drinkData', JSON.stringify(monthlyData));
+    render();
+}
+
+function updateMonthDropdown() {
+    monthSelect.innerHTML = "";
+
+    const months = Object.keys(monthlyData);
+    if (!months.includes(currentMonth)) months.push(currentMonth);
+
+    months.sort().reverse().forEach(m => {
+        const option = document.createElement("option");
+        option.value = m;
+        option.textContent = m;
+        monthSelect.appendChild(option);
+    });
+}
+
+function updateMonthlyOverview() {
+    const container = document.getElementById("monthlyOverview");
+    container.innerHTML = "";
+
+    const data = monthlyData[currentMonth];
+
+    let hasData = false;
+
+    persons.forEach(p => {
+        const total = Object.values(data[p]).reduce((a,b)=>a+b,0);
+        if (total > 0) {
+            const price = (total * pricePerDrink).toFixed(2);
+            container.innerHTML += `<div>${p}: ${total} Getränke (${price} €)</div>`;
+            hasData = true;
+        }
+    });
+
+    if (!hasData) {
+        container.innerHTML = "Keine Daten für diesen Monat";
+    }
+}
+
+function updateTotal() {
+    const data = monthlyData[currentMonth];
+
+    const total = Object.values(data[currentPerson]).reduce((a,b)=>a+b,0);
+    const totalPrice = total * pricePerDrink;
+
+    document.getElementById("total").innerText = total;
+    document.getElementById("totalPrice").innerText = totalPrice.toFixed(2) + " €";
+}
+
+init();
+</script>
+
+</body>
+</html>
